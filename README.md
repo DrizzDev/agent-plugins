@@ -1,44 +1,92 @@
-# Drizz Twins for Claude Code
+# Drizz Twins for coding agents
 
-A Claude Code plugin for [Drizz Twins](https://docs.drizz.dev/twins): private,
-realistic copies of Google Calendar, Gmail, Jira, Drive and Salesforce, for
-testing AI agents without touching a real account.
+A plugin for [Drizz Twins](https://docs.drizz.dev/twins): private, realistic
+copies of Google Calendar, Gmail, Jira, Drive and Salesforce, for testing AI
+agents without touching a real account. One plugin, `twin`, for Claude Code,
+Codex, GitHub Copilot, Cursor, Gemini CLI and the agents that read Agent
+Skills.
 
-## Install
-
-You need the `twin` CLI first:
+## First, the twin CLI
 
 ```bash
 curl -fsSL https://github.com/DrizzDev/releases/releases/download/twin-harness-install/install.sh | sh
 ```
 
-Then add the plugin to Claude Code:
+## Add the plugin to your agent
+
+### Claude Code
 
 ```bash
-claude plugin marketplace add DrizzDev/claude-plugins
+claude plugin marketplace add DrizzDev/agent-plugins
 claude plugin install twin@drizz
 ```
+
+### OpenAI Codex CLI
+
+```bash
+codex plugin marketplace add DrizzDev/agent-plugins
+codex plugin add twin@drizz
+```
+
+The `twin` CLI needs the network, which Codex's sandbox blocks by default.
+Start Codex with `codex -c sandbox_workspace_write.network_access=true`, or
+set `network_access = true` under `[sandbox_workspace_write]` in
+`~/.codex/config.toml`.
+
+### GitHub Copilot CLI
+
+```bash
+copilot plugin marketplace add DrizzDev/agent-plugins
+copilot plugin install twin@drizz
+```
+
+### GitHub Copilot in VS Code
+
+With `chat.plugins.enabled` on, add `DrizzDev/agent-plugins` under
+`chat.plugins.marketplaces` in your settings (or Chat: Open Customizations →
+Plugins → Configure Marketplaces), then install `twin`.
+
+### Cursor
+
+Customize → Plugins → From GitHub Repository → `DrizzDev/agent-plugins`.
+From the CLI: `cursor-agent plugin marketplace add https://github.com/DrizzDev/agent-plugins`,
+then `/plugins` in a session.
+
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/DrizzDev/agent-plugins
+```
+
+### Every other agent (OpenCode, Cline, Goose, Zed, Roo, Kiro, Amp, Junie ...)
+
+```bash
+npx skills add DrizzDev/agent-plugins
+```
+
+copies the skills into the folders your agent reads (`.agents/skills/` and
+its own).
 
 ## Use
 
 | Command | What it does |
 | --- | --- |
-| `/twin:setup` | Checks the CLI and your sign-in, makes a world from a seed file, and connects your agent to it |
-| `/twin:test <scenario>` | Turns a scenario in plain English into a test, and checks the file |
-| `/twin:run <file>` | Runs your agent on a test or seed file in a fresh world, and shows every call it made |
+| `setup` | Checks the CLI and your sign-in, makes a world from a seed file, and connects your agent to it |
+| `test <scenario>` | Turns a scenario in plain English into a test, and checks the file |
+| `run <file>` | Runs your agent on a test or seed file in a fresh world, and shows every call it made |
+| `doctor` | Finds out why twins are not working, and says how to fix it |
 
-Claude also uses the `write-twin-test` skill on its own when you ask it to
-write seed data or a test.
+How you start one depends on the agent: `/twin:setup` in Claude Code, Copilot
+and Gemini, `$twin:setup` in Codex, `/setup` in Cursor and the rest. Your agent
+also uses the `write-twin-test` skill on its own when you ask it to write seed
+data or a test.
 
 ## Update
 
-```bash
-claude plugin marketplace update drizz
-claude plugin update twin@drizz
-```
-
-Or turn on auto-update for the `drizz` marketplace under `/plugin` →
-Marketplaces.
+Claude Code: `claude plugin marketplace update drizz` then
+`claude plugin update twin@drizz`. Codex: `codex plugin marketplace upgrade drizz`.
+Copilot: `copilot plugin update twin`. Gemini: `gemini extensions update twin`.
+`npx skills update`.
 
 ## Docs
 

@@ -1,6 +1,6 @@
 {
   "name": "drizz",
-  "description": "Drizz plugins for Claude Code",
+  "description": "Drizz plugins for coding agents",
   "owner": {
     "name": "Drizz",
     "url": "https://drizz.dev"
@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "twin",
-      "source": "./plugins/twin",
+      "source": "./",
       "description": "Test AI agents on Drizz twins of Google Calendar, Gmail, Jira, Drive and Salesforce: set up a world, write tests from a scenario, run your agent and see every call it made"
     }
   ]

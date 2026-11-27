@@ -7,7 +7,8 @@ disable-model-invocation: true
 
 # Run an agent on a twin
 
-Arguments: $ARGUMENTS
+The arguments are what the user typed after the command (in Claude Code they
+follow below as ARGUMENTS).
 
 1. **The file.** The first argument is a test or seed file. If none is given,
    list the `.md` files under `tests/` and in this folder, and ask which.

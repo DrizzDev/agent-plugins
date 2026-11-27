@@ -15,15 +15,31 @@ needs the user.
 
 Run `twin --version`. It prints `twin 0.x.y (twin-core 0.x.y)`.
 
-- **Not found:** it is not installed. Give the user the install line and stop;
-  do not install it for them:
+- **Not found:** it is not installed. Ask the user whether to install it now
+  (it needs no admin rights and puts `twin` in `~/.local/bin`). With their
+  yes, run:
 
       curl -fsSL https://github.com/DrizzDev/releases/releases/download/twin-harness-install/install.sh | sh
 
-  On a Mac with Homebrew, `brew install DrizzDev/tap/twin-harness` works too.
-- **Older than 0.11.22** (this plugin's version): some steps below need
-  it. Give the user the upgrade line for how it was installed, and stop:
-  `brew upgrade DrizzDev/tap/twin-harness`, or the install line above again.
+  On a Mac where they prefer Homebrew, run
+  `brew install DrizzDev/tap/twin-harness` instead. Then run `twin --version`
+  again. Still not found: the installer's last lines name the folder it put
+  `twin` in (usually `~/.local/bin`); try `<that folder>/twin --version`. If
+  that works, the folder is not on their PATH -- tell them to run
+  `uv tool update-shell` and open a new terminal, and use the full path for
+  the rest of this setup. If they say no, give them the line to run themselves and stop.
+- **Older than 0.11.23** (this plugin's version): some steps below need
+  it. Ask, then upgrade the copy that runs, the way it was installed. Which
+  one runs: `realpath "$(command -v twin)"`. Under a Homebrew folder
+  (`/opt/homebrew/`, `/usr/local/Cellar/`, `/home/linuxbrew/`): `brew upgrade
+  DrizzDev/tap/twin-harness`. Anywhere else (usually `~/.local/share/uv/tools/`,
+  from the install line): the install line above again. Then check
+  `twin --version`.
+- **Installed twice** (Homebrew and the install line): `brew list
+  twin-harness` succeeds, and `uv tool list` shows `twin-harness`. Only the
+  one first on PATH runs, and upgrading the other changes nothing. Tell the
+  user which one runs (the `realpath` above) and offer to remove the other:
+  `brew uninstall twin-harness`, or `uv tool uninstall twin-harness`.
 
 ## 2. Sign-in
 
@@ -42,10 +58,10 @@ skill in this plugin.
 
 A world starts from a seed file: what is on the calendar and in the mailbox.
 
-- `$ARGUMENTS` names a file: use it.
+- The user named a file after the command: use it.
 - Otherwise, a `seed.md` in this folder: use it.
-- Otherwise, copy the starter `seed.md` that sits beside this SKILL.md into
-  this folder and say you did. It holds a week of meetings and two emails.
+- Otherwise, copy the starter `seed.md` from this plugin (`skills/setup/seed.md`
+  in its folder) into this folder and say you did. It holds a week of meetings and two emails.
   Never overwrite a file that is already there.
 
 To write their own later: `/twin:test` with a scenario in plain English.
@@ -76,8 +92,8 @@ An agent that hard-codes its MCP address must read these instead. The docs
 show the change for the OpenAI Agents SDK and Google ADK:
 https://docs.drizz.dev/twins/using-twins/agents-built-with-an-sdk
 
-**Claude Code itself.** Adding MCP servers changes the user's Claude Code
-settings for this folder: ask first. Then add one server per app in the world
+**This coding agent itself, in Claude Code.** Adding MCP servers changes the
+user's Claude Code settings for this folder: ask first. Then add one server per app in the world
 (`calendar-twin`, `gmail-twin` ...), without printing a token:
 
 ```sh
@@ -87,11 +103,21 @@ for key, url in e.items():
     if m:
         app = (m.group(1) or "calendar").lower()
         token = e[key[:-3] + "TOKEN"]
-        subprocess.run(["claude", "mcp", "add", "--scope", "local", "--transport", "http", app + "-twin", url, "--header", "Authorization: Bearer " + token], check=True)
-        print("added", app + "-twin")'
+        done = subprocess.run(["claude", "mcp", "add", "--scope", "local", "--transport", "http", app + "-twin", url, "--header", "Authorization: Bearer " + token], capture_output=True, text=True)
+        print("added" if done.returncode == 0 else "could not add (already there? `claude mcp remove " + app + "-twin` first)", app + "-twin")'
 ```
 
+It prints only each server's name, never the command: the command holds the
+token.
+
 They take effect in a new Claude Code session (or after `/mcp`).
+
+**This coding agent itself, elsewhere** (Cursor, Codex, Copilot, Gemini ...):
+each keeps MCP servers in its own settings, shown for each in
+https://docs.drizz.dev/twins/using-twins/connect-your-agent. Point the user
+there, and tell them to run `twin world handle world` in a terminal of their
+own and copy the address and token from it. Never run that command yourself:
+it prints the token. Never paste a token into the chat.
 
 ## 6. Show it works
 
