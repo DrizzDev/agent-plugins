@@ -42,21 +42,24 @@ copilot plugin install twin@drizz
 
 ### GitHub Copilot in VS Code
 
-With `chat.plugins.enabled` on, add `DrizzDev/agent-plugins` under
-`chat.plugins.marketplaces` in your settings (or Chat: Open Customizations →
-Plugins → Configure Marketplaces), then install `twin`.
+With `chat.plugins.enabled` on, run **Chat: Install Plugin from Source** and
+paste `https://github.com/DrizzDev/agent-plugins`. Or add `DrizzDev/agent-plugins`
+under `chat.plugins.marketplaces` in your settings, then install `twin`.
 
 ### Cursor
 
-Customize → Plugins → From GitHub Repository → `DrizzDev/agent-plugins`.
-From the CLI: `cursor-agent plugin marketplace add https://github.com/DrizzDev/agent-plugins`,
-then `/plugins` in a session.
+In a chat, type `/add-plugin https://github.com/DrizzDev/agent-plugins`.
+From the Cursor CLI: `agent plugin marketplace add https://github.com/DrizzDev/agent-plugins`
+(`cursor-agent` on older installs), then `/plugins` in a session to install it.
 
 ### Gemini CLI
 
 ```bash
 gemini extensions install https://github.com/DrizzDev/agent-plugins
 ```
+
+Moved to Antigravity CLI (Google's replacement for most Gemini CLI users)?
+`npx skills add DrizzDev/agent-plugins -a antigravity-cli` installs the skills.
 
 ### Every other agent (OpenCode, Cline, Goose, Zed, Roo, Kiro, Amp, Junie ...)
 
@@ -83,7 +86,7 @@ data or a test.
 
 ## What it does on its own
 
-Two hooks, in Claude Code and Codex:
+Two hooks, in Claude Code and Codex (Gemini CLI: the first):
 
 - **At the start of a session:** if the `twin` CLI is missing, or older than
   the plugin, your agent is told once, and `/twin:setup` fixes it. Otherwise

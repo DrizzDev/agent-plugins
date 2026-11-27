@@ -149,17 +149,90 @@ def command_of(payload: Dict[str, Any]) -> str:
     return ""
 
 
-def run_folders(command: str) -> List[str]:
+_HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\s*\1\s*(?:\n|$)", re.S)
+# words that run the command after them, with the options each takes a value for
+_WRAPPERS = {
+    "env": (),
+    "time": (),
+    "nohup": (),
+    "command": (),
+    "exec": (),
+    "sudo": ("-u", "-g"),
+    "nice": ("-n",),
+    "timeout": ("-s", "-k"),
+    "stdbuf": (),
+}
+_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "{", "!"}
+
+
+def _commands(command: str) -> List["tuple[List[str], bool]"]:
+    """Each simple command in a shell line, as (words, sent to the background):
+    split on ; && || | & ( ) and newlines by a shell-aware lexer (a quoted `;`
+    in a prompt is not a split, a `#` inside a word is not a comment), heredoc
+    bodies left out, `bash -c '...'` and Codex's `zsh -lc "..."` looked into."""
+    command = _HEREDOC.sub("\n", command).replace("\\\n", " ").replace("\n", " ; ")
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()")
+    lexer.commenters = ""  # a shell starts a comment only at a word's start: handled below
+    lexer.whitespace_split = True
+    found: List["tuple[List[str], bool]"] = []
+    words: List[str] = []
+    commented = False
+    try:
+        for token in lexer:
+            if token and set(token) <= set(";&|()"):
+                if not commented:
+                    found.append((words, token == "&"))
+                words, commented = [], commented and token not in (";",)
+                continue
+            if commented:
+                continue
+            if token.startswith("#"):  # a comment, to the end of the line: the command ends here
+                found.append((words, False))
+                words, commented = [], True
+                continue
+            words.append(token)
+    except ValueError:  # an unclosed quote: what was read so far
+        pass
+    if words:
+        found.append((words, False))
+    out: List["tuple[List[str], bool]"] = []
+    for words, background in found:
+        shell = bool(words) and pathlib.PurePath(words[0]).name in ("bash", "sh", "zsh", "dash")
+        flag = next((i for i, w in enumerate(words[1:], 1) if re.fullmatch(r"-[a-z]*c[a-z]*", w)), None)
+        if shell and flag is not None and flag + 1 < len(words):
+            out.extend((inner, inner_bg or background) for inner, inner_bg in _commands(words[flag + 1]))
+        elif words:
+            out.append((words, background))
+    return out
+
+
+def _command_word(words: List[str]) -> List[str]:
+    """The command itself: past VAR=value, keywords and wrappers (with their options)."""
+    while words:
+        head = words[0]
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", head) or head in _KEYWORDS:
+            words = words[1:]
+        elif pathlib.PurePath(head).name in _WRAPPERS:
+            takes = _WRAPPERS[pathlib.PurePath(head).name]
+            words = words[1:]
+            while words and (words[0].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0])):
+                words = words[2:] if words[0] in takes else words[1:]
+            if pathlib.PurePath(head).name == "timeout" and words and re.fullmatch(r"[\d.]+[smhd]?", words[0]):
+                words = words[1:]  # its duration
+        elif head in ("uv", "uvx") and "twin" in words:  # uv run twin ..., uvx twin ...
+            words = words[words.index("twin") :]
+        else:
+            break
+    return words
+
+
+def run_folders(command: str, include_background: bool = True) -> List[str]:
     """The world folder of each `twin world run <folder>` in a shell command."""
     folders: List[str] = []
-    for part in re.split(r"&&|\|\||;|\n|\|", command):
-        try:
-            words = shlex.split(part)
-        except ValueError:
+    for words, background in _commands(command):
+        if background and not include_background:
             continue
-        # the command word, after any VAR=value: `echo twin world run w` runs no world
-        while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
-            words = words[1:]
+        words = _command_word(words)
         if not words or pathlib.PurePath(words[0]).name != "twin":
             continue
         rest = [w for w in words[1:] if w not in ("--json", "--agent")]
@@ -174,7 +247,7 @@ def run_folders(command: str) -> List[str]:
     return folders
 
 
-def calls_of(folder: str, cwd: str) -> Optional[List[Dict[str, Any]]]:
+def calls_of(folder: str, cwd: str, timeout: float = 25) -> Optional[List[Dict[str, Any]]]:
     """The world's calls, from `twin world calls <folder> --json`; None when it cannot be read."""
     path = twin()
     if path is None:
@@ -184,7 +257,7 @@ def calls_of(folder: str, cwd: str) -> Optional[List[Dict[str, Any]]]:
             [path, "world", "calls", folder, "--json"],
             capture_output=True,
             text=True,
-            timeout=25,
+            timeout=max(timeout, 1),
             cwd=cwd or None,
         )
         calls = json.loads(done.stdout) if done.returncode == 0 else None
@@ -213,15 +286,29 @@ def summary(folder: str, calls: Sequence[Dict[str, Any]]) -> str:
     return text + f". `twin world calls {shlex.quote(folder)}` lists every call."
 
 
+def _backgrounded(payload: Dict[str, Any]) -> bool:
+    """A Bash call the agent sent to the background: its run has only just started."""
+    tool_input = payload.get("tool_input")
+    return isinstance(tool_input, dict) and bool(tool_input.get("run_in_background"))
+
+
 def after_shell_note(payload: Dict[str, Any]) -> Optional[str]:
     """What the agent is told after a shell command, or None when it ran no world."""
-    folders = run_folders(command_of(payload))
+    import time
+
+    # a run sent to the background (`&`, or the tool's own option) has only just
+    # started: its calls are not in yet, and "no call reached the twin" would be false
+    folders = [] if _backgrounded(payload) else run_folders(command_of(payload), include_background=False)
     if not folders:
         return None
     cwd = str(payload.get("cwd") or "")
     notes = []
+    deadline = time.monotonic() + 25  # all the folders together, inside the hook's 30 s
     for folder in dict.fromkeys(folders):
-        calls = calls_of(folder, cwd)
+        left = deadline - time.monotonic()
+        if left < 2:
+            break
+        calls = calls_of(folder, cwd, left)
         if calls is not None:
             notes.append(summary(folder, calls))
     return " ".join(notes) or None
@@ -231,7 +318,11 @@ def emit(note: Optional[str], event: str, payload: Dict[str, Any]) -> None:
     """Print the note in the shape this agent reads; nothing when there is none."""
     if not note:
         return
-    copilot = "toolName" in payload or "sessionId" in payload or "COPILOT_PLUGIN_DATA" in os.environ
+    copilot = (
+        "toolName" in payload
+        or "sessionId" in payload
+        or any(v in os.environ for v in ("COPILOT_PLUGIN_DATA", "COPILOT_PLUGIN_ROOT", "COPILOT_CLI"))
+    )
     out: Dict[str, Any] = (
         {"additionalContext": note}
         if copilot

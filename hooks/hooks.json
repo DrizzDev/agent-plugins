@@ -1,5 +1,5 @@
 {
-  "description": "Drizz Twins: say once when the twin CLI is missing or older than this plugin, and sum up each `twin world run`. TWIN_PLUGIN_HOOKS=off turns them off.",
+  "description": "Drizz Twins: say once when the twin CLI is missing or older than this plugin. Every agent that reads a plugin's hooks reads this file, Gemini CLI included, so it holds only SessionStart, the one event they all know. TWIN_PLUGIN_HOOKS=off turns it off.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,31 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-${extensionPath}}}/hooks/twin_hooks.py\"; [ -f \"$f\" ] && exec python3 -I \"$f\" session; exit 0"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash|bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-${extensionPath}}}/hooks/twin_hooks.py\"; [ -f \"$f\" ] && exec python3 -I \"$f\" after-shell; exit 0",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Bash|bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-${extensionPath}}}/hooks/twin_hooks.py\"; [ -f \"$f\" ] && exec python3 -I \"$f\" after-shell; exit 0",
-            "timeout": 30
+            "command": "f=\"${extensionPath}/hooks/twin_hooks.py\"; [ -f \"$f\" ] || f=\"${CLAUDE_PLUGIN_ROOT:-$PLUGIN_ROOT}/hooks/twin_hooks.py\"; if [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1; then python3 -I \"$f\" session; fi; exit 0"
           }
         ]
       }

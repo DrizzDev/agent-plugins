@@ -1,0 +1,29 @@
+{
+  "description": "Drizz Twins: sum up each `twin world run`, failed runs included. Claude Code reads this file through its manifest and Codex through its own; kept apart from hooks/hooks.json because Gemini CLI warns about events it does not know.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash|bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-$PLUGIN_ROOT}/hooks/twin_hooks.py\"; if [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1; then python3 -I \"$f\" after-shell; fi; exit 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-$PLUGIN_ROOT}/hooks/twin_hooks.py\"; if [ -f \"$f\" ] && command -v python3 >/dev/null 2>&1; then python3 -I \"$f\" after-shell; fi; exit 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
