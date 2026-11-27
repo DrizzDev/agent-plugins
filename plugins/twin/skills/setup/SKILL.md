@@ -21,7 +21,7 @@ Run `twin --version`. It prints `twin 0.x.y (twin-core 0.x.y)`.
       curl -fsSL https://github.com/DrizzDev/releases/releases/download/twin-harness-install/install.sh | sh
 
   On a Mac with Homebrew, `brew install DrizzDev/tap/twin-harness` works too.
-- **Older than 0.11.21** (this plugin's version): some steps below need
+- **Older than 0.11.22** (this plugin's version): some steps below need
   it. Give the user the upgrade line for how it was installed, and stop:
   `brew upgrade DrizzDev/tap/twin-harness`, or the install line above again.
 

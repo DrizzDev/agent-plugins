@@ -13,7 +13,7 @@ Run these in order, each from the project folder:
 | Check | Run | Wrong when | Say |
 | --- | --- | --- | --- |
 | CLI | `twin --version` | not found | not installed: `curl -fsSL https://github.com/DrizzDev/releases/releases/download/twin-harness-install/install.sh \| sh` (or `brew install DrizzDev/tap/twin-harness`) |
-| Version | (same) | older than 0.11.21 | too old for this plugin: `brew upgrade DrizzDev/tap/twin-harness`, or the install line again |
+| Version | (same) | older than 0.11.22 | too old for this plugin: `brew upgrade DrizzDev/tap/twin-harness`, or the install line again |
 | Sign-in | `twin whoami` | exit 4 | not signed in, or the key was refused: the user types `! twin login` |
 | Access | (same, or the login page) | "no access" | their organization needs access from Drizz; nothing to fix locally |
 | Service | (same) | exit 69 | the Drizz service is down -- not their setup; try again later |
