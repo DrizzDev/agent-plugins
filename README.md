@@ -81,6 +81,20 @@ and Gemini, `$twin:setup` in Codex, `/setup` in Cursor and the rest. Your agent
 also uses the `write-twin-test` skill on its own when you ask it to write seed
 data or a test.
 
+## What it does on its own
+
+Two hooks, in Claude Code and Codex:
+
+- **At the start of a session:** if the `twin` CLI is missing, or older than
+  the plugin, your agent is told once, and `/twin:setup` fixes it. Otherwise
+  it says nothing.
+- **After `twin world run`, failed runs included:** your agent is told what
+  the run did in the world, for example `3 calls so far; 1 changed something
+  (calendar events.create); 0 failed`, or that no call reached the twin.
+
+They say nothing in CI. `TWIN_PLUGIN_HOOKS=off` turns them off. Codex asks
+you to trust a plugin's hooks once (`/hooks`), and again after an update.
+
 ## Update
 
 Claude Code: `claude plugin marketplace update drizz` then

@@ -1,0 +1,267 @@
+"""The plugin's hooks: what it does on its own, without a command typed.
+
+    session       at the start of a session: when the twin CLI is missing, or
+                  older than this plugin, the agent is told in one line and
+                  /twin:setup fixes it; otherwise nothing is said
+    after-shell   after a shell command that ran `twin world run <folder>`:
+                  the agent is told what the run did in the world -- how many
+                  calls, which changed something, which failed -- read from
+                  `twin world calls <folder> --json`
+
+One script for every agent that reads the plugin's hooks/hooks.json, each with
+its own input and output (2026-11, from each one's hook reference):
+
+    Claude Code, Codex, Gemini CLI  {"hookSpecificOutput": {"hookEventName", "additionalContext"}}
+    GitHub Copilot CLI              {"additionalContext"} at the top level; camelCase input
+                                    (toolName, toolArgs) for its own event names
+
+It says only facts (counts, tool names), never a token or a message's text --
+what a twin holds is test data, and text from it is not for the agent's
+context -- and stays quiet on anything it cannot read: a hook that fails or
+prints noise lands in every session. Quiet by design, as the published
+plugins that do this learned (Vercel's turned its context off by default after
+complaints; Stripe's and Anthropic's own fail open):
+
+    TWIN_PLUGIN_HOOKS=off   no hook says anything (Claude Code cannot turn off
+                            one plugin's hooks alone)
+    CI=true                 the same: a pipeline has no one to tell
+    once                    the session note is said once per state (missing,
+                            or this version older than that one), kept in the
+                            plugin's data folder; said again when it changes
+
+Standard library only, run with `python3 -I`.
+"""
+
+import json
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from typing import Any, Dict, List, Optional, Sequence
+
+HERE = pathlib.Path(__file__).resolve().parent
+SHOWN = 5  # writes and failures named, at most
+OFF = ("off", "0", "no", "false", "none")
+
+
+def silenced() -> bool:
+    """TWIN_PLUGIN_HOOKS=off, or a CI run: say nothing."""
+    if os.environ.get("TWIN_PLUGIN_HOOKS", "").strip().lower() in OFF:
+        return True
+    return os.environ.get("CI", "").strip().lower() in ("1", "true", "yes")
+
+
+def _seen_file() -> Optional[pathlib.Path]:
+    """Where the last session note said is kept: the plugin's data folder."""
+    for var in ("CLAUDE_PLUGIN_DATA", "PLUGIN_DATA", "COPILOT_PLUGIN_DATA"):
+        folder = os.environ.get(var)
+        if folder:
+            return pathlib.Path(folder) / "session-note"
+    return None
+
+
+def once(note: Optional[str], key: str) -> Optional[str]:
+    """The note, unless the same state was already said; None clears the record."""
+    seen = _seen_file()
+    if seen is None:
+        return note
+    try:
+        if note is None:
+            seen.unlink(missing_ok=True)
+            return None
+        if seen.is_file() and seen.read_text() == key:
+            return None
+        seen.parent.mkdir(parents=True, exist_ok=True)
+        seen.write_text(key)
+    except OSError:
+        pass
+    return note
+
+
+def plugin_version() -> Optional[str]:
+    """This plugin's version, from the manifest the build wrote beside it."""
+    for manifest in (".claude-plugin/plugin.json", ".cursor-plugin/plugin.json", "gemini-extension.json"):
+        try:
+            return str(json.loads((HERE.parent / manifest).read_text())["version"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+def _numbers(version: str) -> List[int]:
+    return [int(n) for n in re.findall(r"\d+", version)[:3]]
+
+
+def twin() -> Optional[str]:
+    """The twin CLI: on PATH, or where the install script puts it."""
+    found = shutil.which("twin")
+    if found:
+        return found
+    local = pathlib.Path.home() / ".local" / "bin" / "twin"
+    return str(local) if local.is_file() and os.access(local, os.X_OK) else None
+
+
+def cli_version(path: str) -> Optional[str]:
+    """The version `twin --version` prints, or None."""
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"twin (\d+\.\d+\.\d+)", out)
+    return match.group(1) if match else None
+
+
+def session_note() -> Optional[str]:
+    """What the agent is told at session start, or None when all is well."""
+    path = twin()
+    if path is None:
+        return once(
+            "Drizz Twins: the twin CLI is not installed on this machine. The user can type /twin:setup "
+            "($twin:setup in Codex), which installs it after asking, signs in and makes a first world.",
+            "missing",
+        )
+    have, want = cli_version(path), plugin_version()
+    if have and want and _numbers(have) < _numbers(want):
+        return once(
+            f"Drizz Twins: the twin CLI here is {have}, older than this plugin ({want}); some plugin steps "
+            "need the newer one. The user can type /twin:setup ($twin:setup in Codex), which upgrades it after asking.",
+            f"old {have} {want}",
+        )
+    return once(None, "")
+
+
+def command_of(payload: Dict[str, Any]) -> str:
+    """The shell command a tool ran, from each agent's own field."""
+    for key in ("tool_input", "toolArgs"):
+        value = payload.get(key)
+        if isinstance(value, dict) and isinstance(value.get("command"), str):
+            return value["command"]
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                return value
+            if isinstance(parsed, dict) and isinstance(parsed.get("command"), str):
+                return parsed["command"]
+    return ""
+
+
+def run_folders(command: str) -> List[str]:
+    """The world folder of each `twin world run <folder>` in a shell command."""
+    folders: List[str] = []
+    for part in re.split(r"&&|\|\||;|\n|\|", command):
+        try:
+            words = shlex.split(part)
+        except ValueError:
+            continue
+        # the command word, after any VAR=value: `echo twin world run w` runs no world
+        while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
+            words = words[1:]
+        if not words or pathlib.PurePath(words[0]).name != "twin":
+            continue
+        rest = [w for w in words[1:] if w not in ("--json", "--agent")]
+        if rest[:2] != ["world", "run"]:
+            continue
+        for arg in rest[2:]:
+            if arg == "--":
+                break
+            if not arg.startswith("-"):
+                folders.append(arg)
+                break
+    return folders
+
+
+def calls_of(folder: str, cwd: str) -> Optional[List[Dict[str, Any]]]:
+    """The world's calls, from `twin world calls <folder> --json`; None when it cannot be read."""
+    path = twin()
+    if path is None:
+        return None
+    try:
+        done = subprocess.run(
+            [path, "world", "calls", folder, "--json"],
+            capture_output=True,
+            text=True,
+            timeout=25,
+            cwd=cwd or None,
+        )
+        calls = json.loads(done.stdout) if done.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return calls if isinstance(calls, list) else None
+
+
+def _named(calls: Sequence[Dict[str, Any]]) -> str:
+    names = [f"{c.get('app', '?')} {c.get('tool', '?')}" for c in calls[:SHOWN]]
+    return ", ".join(names) + (f" and {len(calls) - SHOWN} more" if len(calls) > SHOWN else "")
+
+
+def summary(folder: str, calls: Sequence[Dict[str, Any]]) -> str:
+    """One sentence on a world's calls: how many, which changed something, which failed."""
+    writes = [c for c in calls if c.get("changes")]
+    failed = [c for c in calls if str(c.get("status", "OK")).upper() != "OK"]
+    text = f"Drizz Twins: in world `{folder}`, {len(calls)} call{'s' if len(calls) != 1 else ''} so far"
+    if not calls:
+        return (
+            f"Drizz Twins: in world `{folder}`, no call reached the twin. The agent may be pointed at the real "
+            "service instead, or not connected to the world; /twin:doctor finds out which."
+        )
+    text += f"; {len(writes)} changed something" + (f" ({_named(writes)})" if writes else "")
+    text += f"; {len(failed)} failed" + (f" ({_named(failed)})" if failed else "")
+    return text + f". `twin world calls {shlex.quote(folder)}` lists every call."
+
+
+def after_shell_note(payload: Dict[str, Any]) -> Optional[str]:
+    """What the agent is told after a shell command, or None when it ran no world."""
+    folders = run_folders(command_of(payload))
+    if not folders:
+        return None
+    cwd = str(payload.get("cwd") or "")
+    notes = []
+    for folder in dict.fromkeys(folders):
+        calls = calls_of(folder, cwd)
+        if calls is not None:
+            notes.append(summary(folder, calls))
+    return " ".join(notes) or None
+
+
+def emit(note: Optional[str], event: str, payload: Dict[str, Any]) -> None:
+    """Print the note in the shape this agent reads; nothing when there is none."""
+    if not note:
+        return
+    copilot = "toolName" in payload or "sessionId" in payload or "COPILOT_PLUGIN_DATA" in os.environ
+    out: Dict[str, Any] = (
+        {"additionalContext": note}
+        if copilot
+        else {"hookSpecificOutput": {"hookEventName": event, "additionalContext": note}}
+    )
+    sys.stdout.write(json.dumps(out))
+
+
+def main(argv: Sequence[str]) -> int:
+    """Run one hook (`session` or `after-shell`) on the JSON on stdin -> 0, always."""
+    mode = argv[1] if len(argv) > 1 else ""
+    try:
+        payload = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    try:
+        if silenced():
+            return 0
+        if mode == "session":
+            emit(session_note(), "SessionStart", payload)
+        elif mode == "after-shell":
+            # a failed command comes as PostToolUseFailure, and is answered as one
+            event = str(payload.get("hook_event_name") or "PostToolUse")
+            emit(after_shell_note(payload), event if event.startswith("PostToolUse") else "PostToolUse", payload)
+    except Exception:  # noqa: BLE001 -- a hook never breaks the agent's session
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

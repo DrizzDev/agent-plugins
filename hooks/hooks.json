@@ -1,0 +1,40 @@
+{
+  "description": "Drizz Twins: say once when the twin CLI is missing or older than this plugin, and sum up each `twin world run`. TWIN_PLUGIN_HOOKS=off turns them off.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-${extensionPath}}}/hooks/twin_hooks.py\"; [ -f \"$f\" ] && exec python3 -I \"$f\" session; exit 0"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-${extensionPath}}}/hooks/twin_hooks.py\"; [ -f \"$f\" ] && exec python3 -I \"$f\" after-shell; exit 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-${extensionPath}}}/hooks/twin_hooks.py\"; [ -f \"$f\" ] && exec python3 -I \"$f\" after-shell; exit 0",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

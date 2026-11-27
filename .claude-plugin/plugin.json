@@ -1,6 +1,6 @@
 {
   "name": "twin",
-  "version": "0.11.23",
+  "version": "0.11.24",
   "description": "Test AI agents on Drizz twins of Google Calendar, Gmail, Jira, Drive and Salesforce: set up a world, write tests from a scenario, run your agent and see every call it made",
   "author": {
     "name": "Drizz",
