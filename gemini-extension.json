@@ -1,6 +1,6 @@
 {
   "name": "twin",
-  "version": "0.11.26",
+  "version": "0.11.27",
   "description": "Test AI agents on Drizz twins of Google Calendar, Gmail, Jira, Drive and Salesforce: set up a world, write tests from a scenario, run your agent and see every call it made",
   "contextFileName": "GEMINI.md"
 }

@@ -28,7 +28,7 @@ Run `twin --version`. It prints `twin 0.x.y (twin-core 0.x.y)`.
   that works, the folder is not on their PATH -- tell them to run
   `uv tool update-shell` and open a new terminal, and use the full path for
   the rest of this setup. If they say no, give them the line to run themselves and stop.
-- **Older than 0.11.26** (this plugin's version): some steps below need
+- **Older than 0.11.27** (this plugin's version): some steps below need
   it. Ask, then upgrade the copy that runs, the way it was installed. Which
   one runs: `realpath "$(command -v twin)"`. Under a Homebrew folder
   (`/opt/homebrew/`, `/usr/local/Cellar/`, `/home/linuxbrew/`): `brew upgrade
