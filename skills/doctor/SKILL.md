@@ -14,7 +14,7 @@ Run these in order, each from the project folder:
 | --- | --- | --- | --- |
 | Network (Codex) | any `twin` command | fails to connect while the web works elsewhere | Codex's sandbox blocks the network by default: `codex -c sandbox_workspace_write.network_access=true`, or `network_access = true` under `[sandbox_workspace_write]` in `~/.codex/config.toml` |
 | CLI | `twin --version` | not found | not installed: offer to install it, and with their yes run `curl -fsSL https://github.com/DrizzDev/releases/releases/download/twin-harness-install/install.sh \| sh` (or `brew install DrizzDev/tap/twin-harness`). Found only as `~/.local/bin/twin`: that folder is not on PATH (`uv tool update-shell`) |
-| Version | (same) | older than 0.11.27 | too old for this plugin: offer to upgrade the copy that runs (`realpath "$(command -v twin)"`), and with their yes run `brew upgrade DrizzDev/tap/twin-harness` if it is under a Homebrew folder, else the install line again |
+| Version | (same) | older than 0.11.28 | too old for this plugin: offer to upgrade the copy that runs (`realpath "$(command -v twin)"`), and with their yes run `brew upgrade DrizzDev/tap/twin-harness` if it is under a Homebrew folder, else the install line again |
 | Two installs | `brew list twin-harness` and `uv tool list` | both list twin-harness | only the one first on PATH runs, and upgrading the other changes nothing: say which runs and offer to remove the other (`brew uninstall twin-harness` or `uv tool uninstall twin-harness`) |
 | Sign-in | `twin whoami` | exit 4 | not signed in, or the key was refused: the user types `! twin login` |
 | Access | (same, or the login page) | "no access" | their organization needs access from Drizz; nothing to fix locally |
