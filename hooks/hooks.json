@@ -1,5 +1,5 @@
 {
-  "description": "Drizz Twins: say once when the twin CLI is missing or older than this plugin. Every agent that reads a plugin's hooks reads this file, Gemini CLI included, so it holds only SessionStart, the one event they all know. TWIN_PLUGIN_HOOKS=off turns it off.",
+  "description": "Drizz Twins: say once when the twin CLI is missing or older than this plugin, or either is behind the newest release. Every agent that reads a plugin's hooks reads this file, Gemini CLI included, so it holds only SessionStart, the one event they all know. TWIN_PLUGIN_HOOKS=off turns it off.",
   "hooks": {
     "SessionStart": [
       {

@@ -23,7 +23,7 @@ Run `twin --version`. It prints `twin 0.x.y (twin-core 0.x.y)`.
   that works, the folder is not on their PATH -- tell them to run
   `uv tool update-shell` and open a new terminal, and use the full path for
   the rest of this setup. If they say no, give them the line to run themselves and stop.
-- **Older than 0.11.30** (this plugin's version): some steps below need
+- **Older than 0.11.31** (this plugin's version): some steps below need
   it. Ask, then upgrade the copy that runs, the way it was installed. Which
   one runs: `realpath "$(command -v twin)"`. Under a Homebrew folder
   (`/opt/homebrew/`, `/usr/local/Cellar/`, `/home/linuxbrew/`): `brew upgrade
@@ -87,32 +87,24 @@ An agent that hard-codes its MCP address must read these instead. The docs
 show the change for the OpenAI Agents SDK and Google ADK:
 https://docs.drizz.dev/twins/using-twins/agents-built-with-an-sdk
 
-**This coding agent itself, in Claude Code.** Adding MCP servers changes the
-user's Claude Code settings for this folder: ask first. Then add one server per app in the world
-(`calendar-twin`, `gmail-twin` ...), without printing a token:
+**This coding agent itself** (Claude Code, Cursor, Codex, Gemini CLI, Copilot
+CLI, Windsurf). Adding MCP servers changes the user's settings for those
+agents: ask first, and say which ones. Then:
 
-```sh
-twin world handle world --json | python3 -c 'import json, re, subprocess, sys; e = json.load(sys.stdin)["env"]
-for key, url in e.items():
-    m = re.fullmatch(r"TWIN_(?:([A-Z]+)_)?MCP", key)
-    if m:
-        app = (m.group(1) or "calendar").lower()
-        token = e[key[:-3] + "TOKEN"]
-        done = subprocess.run(["claude", "mcp", "add", "--scope", "local", "--transport", "http", app + "-twin", url, "--header", "Authorization: Bearer " + token], capture_output=True, text=True)
-        print("added" if done.returncode == 0 else "could not add (already there? `claude mcp remove " + app + "-twin` first)", app + "-twin")'
-```
+    twin world connect world
 
-It prints only each server's name, never the command: the command holds the
-token.
+It adds one server per app in the world (`calendar-twin`, `gmail-twin` ...) to
+every coding agent it finds here, in each one's user settings (Claude Code:
+this folder only), and prints only what it added, never the token. `--agent
+claude-code` (repeatable) limits it to the ones the user named. A server of
+that name the user added themselves is left alone and said. The servers take
+effect in a new session (Cursor, Windsurf: reload; Claude Code: or `/mcp`).
 
-They take effect in a new Claude Code session (or after `/mcp`).
-
-**This coding agent itself, elsewhere** (Cursor, Codex, Copilot, Gemini ...):
-each keeps MCP servers in its own settings, shown for each in
-https://docs.drizz.dev/twins/using-twins/connect-your-agent. Point the user
-there, and tell them to run `twin world handle world` in a terminal of their
-own and copy the address and token from it. Never run that command yourself:
-it prints the token. Never paste a token into the chat.
+For an agent it does not know, point the user at
+https://docs.drizz.dev/twins/using-twins/connect-your-agent and tell them to
+run `twin world handle world` in a terminal of their own and copy the address
+and token from it. Never run that command yourself: it prints the token.
+Never paste a token into the chat.
 
 ## 6. Show it works
 
@@ -122,8 +114,8 @@ lists every call the agent made. Then tell the user what comes next:
 
 - `/twin:test <scenario>` -- turn a scenario into a test with checks.
 - `/twin:run <test file>` -- run their agent on it and see what it did.
-- When done: `twin world delete world` (and `claude mcp remove calendar-twin`,
-  `claude mcp remove gmail-twin` ... if you added them).
+- When done: `twin world delete world`. It also takes the world out of the
+  agents `twin world connect` gave it to.
 
 ## Rules
 

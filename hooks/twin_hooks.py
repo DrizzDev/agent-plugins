@@ -2,7 +2,9 @@
 
     session       at the start of a session: when the twin CLI is missing, or
                   older than this plugin, the agent is told in one line and
-                  /twin:setup fixes it; otherwise nothing is said
+                  /twin:setup fixes it; when either is older than the newest
+                  release, the line says which and how to update it;
+                  otherwise nothing is said
     after-shell   after a shell command that ran `twin world run <folder>`:
                   the agent is told what the run did in the world -- how many
                   calls, which changed something, which failed -- read from
@@ -28,6 +30,9 @@ complaints; Stripe's and Anthropic's own fail open):
     once                    the session note is said once per state (missing,
                             or this version older than that one), kept in the
                             plugin's data folder; said again when it changes
+    TWIN_NO_UPDATE_NOTIFIER no newest-release check (the CLI's own switch);
+                            the check asks GitHub at most once a day, for 3 s
+                            at most, and reads the day's answer the CLI kept
 
 Standard library only, run with `python3 -I`.
 """
@@ -40,9 +45,15 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from typing import Any, Dict, List, Optional, Sequence
 
 HERE = pathlib.Path(__file__).resolve().parent
+# where the CLI's own update check looks (core/update.py): DrizzDev/releases
+# is drizz's first, so the list is read and filtered by our tag
+RELEASES_URL = "https://api.github.com/repos/DrizzDev/releases/releases?per_page=100"
+TAG = "twin-harness-v"
+DAY = 24 * 3600
 SHOWN = 5  # writes and failures named, at most
 OFF = ("off", "0", "no", "false", "none")
 
@@ -95,6 +106,73 @@ def _numbers(version: str) -> List[int]:
     return [int(n) for n in re.findall(r"\d+", version)[:3]]
 
 
+def _state_file() -> pathlib.Path:
+    """The CLI's state file (core/update.py), where it keeps the newest release it saw."""
+    base = os.environ.get("XDG_CONFIG_HOME") or str(pathlib.Path.home() / ".config")
+    return pathlib.Path(base) / "twin" / "state.json"
+
+
+def _cache_file() -> Optional[pathlib.Path]:
+    seen = _seen_file()
+    return seen.with_name("latest-release") if seen else None
+
+
+def _fresh(path: Optional[pathlib.Path]) -> Optional[str]:
+    """The newest version a file kept, if it was asked within the day."""
+    if path is None:
+        return None
+    try:
+        got = json.loads(path.read_text())
+        if time.time() - float(got.get("checked_at", 0)) < DAY:
+            latest = got.get("latest")
+            version = latest.get("version") if isinstance(latest, dict) else None
+            return str(version) if version else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def newest_release() -> Optional[str]:
+    """The newest published twin release: the day's answer the CLI or this hook
+    kept, else asked of GitHub once (3 s at most) and kept. None on any error,
+    and with TWIN_NO_UPDATE_NOTIFIER set."""
+    if os.environ.get("TWIN_NO_UPDATE_NOTIFIER"):
+        return None
+    cache = _cache_file()
+    known = _fresh(_state_file()) or _fresh(cache)
+    if known:
+        return known
+    import urllib.request
+
+    url = os.environ.get("TWIN_RELEASES_URL") or RELEASES_URL
+    req = urllib.request.Request(
+        url, headers={"Accept": "application/vnd.github+json", "User-Agent": "twin-plugin-update-check"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r:
+            releases = json.loads(r.read())
+    except Exception:  # noqa: BLE001 -- no network, a rate limit: nothing is said
+        return None
+    best: Optional[List[int]] = None
+    for rel in releases if isinstance(releases, list) else []:
+        tag = str(rel.get("tag_name") or "") if isinstance(rel, dict) else ""
+        if not tag.startswith(TAG) or rel.get("draft") or rel.get("prerelease"):
+            continue
+        v = _numbers(tag[len(TAG) :])
+        if len(v) == 3 and (best is None or v > best):
+            best = v
+    if best is None:
+        return None
+    version = ".".join(map(str, best))
+    if cache is not None:
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps({"checked_at": time.time(), "latest": {"version": version}}))
+        except OSError:
+            pass
+    return version
+
+
 def twin() -> Optional[str]:
     """The twin CLI: on PATH, or where the install script puts it."""
     found = shutil.which("twin")
@@ -130,6 +208,27 @@ def session_note() -> Optional[str]:
             "need the newer one. The user can type /twin:setup ($twin:setup in Codex), which upgrades it after asking.",
             f"old {have} {want}",
         )
+    latest = newest_release() if have or want else None
+    if latest:
+        # either one behind the newest release is said, with how to update it:
+        # the CLI's own notice shows only in a terminal, never to an agent
+        # running it, and nothing else says the plugin is old
+        cli_old = bool(have) and _numbers(latest) > _numbers(have)
+        plugin_old = bool(want) and _numbers(latest) > _numbers(want)
+        steps = []
+        if cli_old:
+            steps.append(f"the CLI here is {have}: /twin:setup ($twin:setup in Codex) upgrades it after asking")
+        if plugin_old:
+            steps.append(
+                f"this plugin is {want}: it updates from the agent's plugin manager (Claude Code: "
+                "`claude plugin marketplace update drizz`, then `claude plugin update twin@drizz`; "
+                "Codex: `codex plugin marketplace upgrade drizz`)"
+            )
+        if steps:
+            return once(
+                f"Drizz Twins: twin {latest} is out. The user can update: " + "; ".join(steps) + ".",
+                f"behind {have} {want} {latest}",
+            )
     return once(None, "")
 
 

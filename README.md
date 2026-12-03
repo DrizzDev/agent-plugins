@@ -89,8 +89,10 @@ data or a test.
 Two hooks, in Claude Code and Codex (Gemini CLI: the first):
 
 - **At the start of a session:** if the `twin` CLI is missing, or older than
-  the plugin, your agent is told once, and `/twin:setup` fixes it. Otherwise
-  it says nothing.
+  the plugin, your agent is told once, and `/twin:setup` fixes it. If either
+  is behind the newest release, it is told which, with how to update it
+  (checked once a day; `TWIN_NO_UPDATE_NOTIFIER=1` turns the check off).
+  Otherwise it says nothing.
 - **After `twin world run`, failed runs included:** your agent is told what
   the run did in the world, for example `3 calls so far; 1 changed something
   (calendar events.create); 0 failed`, or that no call reached the twin.
