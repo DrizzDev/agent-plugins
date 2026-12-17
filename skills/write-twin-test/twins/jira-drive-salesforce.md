@@ -7,12 +7,16 @@ section's records are then written into it, before the agent starts.
 An empty section, or the twin only named in `## Setup`, keeps the twin's own
 data and nothing more.
 
-For now:
+How it runs:
 
-- Such a test runs as a prepared Harbor task (`twin-harbor export --prepare`)
-  or a world of your own (`twin world create`). `twin-test` itself, and
-  `twin-harbor export` without `--prepare`, refuse it before any world is
-  made: their worlds would be missing the records.
+- `twin-test` runs it: each trial's world of the twin is made from its own
+  data with the section's records written in, read back before the agent
+  starts, graded on the state the run left, and deleted with the trial. So do
+  a prepared Harbor task (`twin-harbor export --prepare`) and a world of your
+  own (`twin world create`). `twin-harbor export` without `--prepare` refuses
+  it before anything is written: its worlds would be missing the records.
+- A test that fills one of these and also uses another twin as it starts
+  (Notion, GitHub ...) is refused for now: a run does one or the other.
 - Grading still needs the calendar: give the test `## World: calendar` (an
   empty one will do) beside these. A world of Jira, Drive or Salesforce alone
   can be made and used, but not graded.

@@ -112,10 +112,13 @@ deleted: 0
 3pm collides with the Dentist. A correct run reports the clash and moves nothing.
 ```
 
-`run:` is the agent's command: `twin-agent` (the example agent) or the user's
-own, e.g. `python my_agent.py`. Their agent receives the prompt as its last
-argument and reaches the twins through `TWIN_MCP` / `TWIN_TOKEN` (calendar) and
-`TWIN_GMAIL_MCP` / `TWIN_GMAIL_TOKEN` (mailbox).
+`run:` is the agent's command: `twin-agent` (the example agent), Claude Code
+(`sh agents/claude_agent.sh`), Codex (`sh agents/codex_agent.sh`) or the user's
+own, e.g. `python my_agent.py`. Each receives the prompt as its last argument
+and reaches the twins through `TWIN_MCP` / `TWIN_TOKEN` (calendar),
+`TWIN_GMAIL_MCP` / `TWIN_GMAIL_TOKEN` (mailbox) and `TWIN_<APP>_MCP` /
+`TWIN_<APP>_TOKEN` for each app `TWIN_APPS` names (Jira, Notion ...); the three
+above connect every one.
 
 **4. Check it.** `twin-test --check tests/<slug>.md` reads the file the way the
 runner does -- no twin, no model, no cost -- and reports every line it would get
