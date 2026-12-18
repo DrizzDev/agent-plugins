@@ -82,6 +82,8 @@ first, a look-alike name.
 **2. Read the references** for the twins the test touches:
 - Calendar world and checks: [twins/calendar.md](twins/calendar.md)
 - Mailbox world and mail checks: [twins/gmail.md](twins/gmail.md)
+- Notion, Docs, GitHub, Cal.com, Dynamics, Mailbox, Gong, and what the
+  run left: [twins/other-twins.md](twins/other-twins.md)
 - Every section and Setup setting: [sections.md](sections.md) -- including
   `## Agents`, for two people's agents dealing with each other in one world
   (each with their own calendar, mailbox and `## Private` facts)
