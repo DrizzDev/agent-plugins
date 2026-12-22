@@ -74,7 +74,8 @@ Opportunity "Northstar renewal"  StageName=Qualification  CloseDate=2026-12-31  
 ```
 
 A Contact or Lead named `"Jane Doe"` gets FirstName Jane and LastName Doe,
-unless the line gives them. A record cannot point at another yet: an Id
+unless the line gives them. A Case, Task or Event has no Name: the text in
+quotes is its Subject (`Case "Printer jams on tray 2"  Status=New`). A record cannot point at another yet: an Id
 field (`AccountId=...`) takes an Id the twin makes when it fills the world, so
 a seed cannot know it, and `twin-test --check` refuses one by name.
 
